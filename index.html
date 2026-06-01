@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LongLive-RAG: A General Retrieval-Augmented Framework for Long Video Generation</title>
+  <meta name="description" content="LongLive-RAG formulates long video generation as retrieval-augmented generation over self-generated latents, reducing error accumulation and identity drift in autoregressive video diffusion." />
+  <meta name="keywords" content="LongLive-RAG, long video generation, retrieval augmented generation, autoregressive video diffusion, video generation, NVIDIA, USC, MIT" />
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="LongLive-RAG: A General Retrieval-Augmented Framework for Long Video Generation" />
+  <meta property="og:description" content="Retrieval over self-generated latents for stable, drift-free long video generation." />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="assets/fig_framework.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="assets/favicon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="static/style.css" />
+</head>
+<body>
+  <!-- animated background -->
+  <div class="bg-aurora" aria-hidden="true">
+    <span class="blob blob-1"></span>
+    <span class="blob blob-2"></span>
+    <span class="blob blob-3"></span>
+  </div>
+  <canvas id="lattice" class="bg-lattice" aria-hidden="true"></canvas>
+
+  <!-- nav -->
+  <nav class="nav" id="nav">
+    <a class="nav-brand" href="#top" aria-label="LongLive-RAG home">
+      <svg class="brand-mark" viewBox="0 0 40 40" width="30" height="30" aria-hidden="true">
+        <defs>
+          <linearGradient id="bm" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#2d7dff"/>
+            <stop offset="1" stop-color="#19c7d4"/>
+          </linearGradient>
+        </defs>
+        <circle cx="17" cy="17" r="11" fill="none" stroke="url(#bm)" stroke-width="3"/>
+        <path d="M14 12.5 L23 17 L14 21.5 Z" fill="url(#bm)"/>
+        <line x1="25" y1="25" x2="34" y2="34" stroke="url(#bm)" stroke-width="3.4" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-text">LongLive<span class="brand-rag">-RAG</span></span>
+    </a>
+    <div class="nav-links">
+      <a href="#abstract">Abstract</a>
+      <a href="#method">Method</a>
+      <a href="#results">Results</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#bibtex">BibTeX</a>
+    </div>
+  </nav>
+
+  <!-- hero -->
+  <header class="hero" id="top">
+    <div class="hero-inner">
+      <div class="badge reveal">
+        <span class="badge-dot"></span> Preprint &nbsp;·&nbsp; NVIDIA &nbsp;·&nbsp; USC &nbsp;·&nbsp; MIT
+      </div>
+
+      <h1 class="hero-title reveal">
+        <span class="grad-text">LongLive-RAG</span>
+      </h1>
+      <p class="hero-subtitle reveal">
+        A General Retrieval-Augmented Framework for <span class="nowrap">Long Video Generation</span>
+      </p>
+
+      <div class="authors reveal">
+        <span class="author"><a href="https://qixinhu11.github.io/" target="_blank" rel="noopener">Qixin Hu</a><sup>1,2</sup></span>
+        <span class="author"><a href="https://andysonys.github.io/" target="_blank" rel="noopener">Shuai Yang</a><sup>1</sup></span>
+        <span class="author"><a href="https://aaron-weihuang.com/" target="_blank" rel="noopener">Wei Huang</a><sup>1</sup></span>
+        <span class="author"><a href="https://hanlab.mit.edu/songhan" target="_blank" rel="noopener">Song Han</a><sup>1,3</sup></span>
+        <span class="author"><a href="https://yukangchen.com/" target="_blank" rel="noopener">Yukang Chen</a><sup>1</sup></span>
+      </div>
+      <div class="affils reveal">
+        <span><sup>1</sup> NVIDIA</span>
+        <span><sup>2</sup> USC</span>
+        <span><sup>3</sup> MIT</span>
+      </div>
+      <div class="affils note reveal"><sup>*</sup> Work done during an internship at NVIDIA.</div>
+
+      <div class="cta reveal">
+        <a class="btn btn-primary" href="https://arxiv.org/" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+          Paper (arXiv)
+        </a>
+        <a class="btn" href="https://github.com/qixinhu11/LongLive-RAG" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .5C5.7.5.5 5.7.5 12c0 5.1 3.3 9.4 7.9 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.7 2.7 1.2 3.4.9.1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6 4.6-1.5 7.9-5.8 7.9-10.9C23.5 5.7 18.3.5 12 .5z"/></svg>
+          Code
+        </a>
+        <a class="btn" href="#bibtex">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+          BibTeX
+        </a>
+      </div>
+    </div>
+
+    <!-- teaser demo videos -->
+    <div class="teaser teaser-video reveal">
+      <div class="teaser-pair" id="teaserVideos">
+        <div class="vcard">
+          <span class="tag tag-base">Baseline</span>
+          <video src="assets/demo/native_1.mp4" muted loop playsinline preload="metadata"></video>
+        </div>
+        <div class="vcard ours">
+          <span class="tag tag-ours">LongLive-RAG</span>
+          <video src="assets/demo/native_ours_1.mp4" muted loop playsinline preload="metadata"></video>
+        </div>
+      </div>
+      <div class="video-controls teaser-controls" data-scope="teaserVideos">
+        <button class="vbtn vc-play" aria-label="Play or pause">❚❚ Pause</button>
+        <button class="vbtn vc-restart">↻ Restart</button>
+        <div class="speed-select" role="group" aria-label="Playback speed">
+          <span class="speed-label">Speed</span>
+          <button class="speed-opt" data-speed="0.75">0.75×</button>
+          <button class="speed-opt active" data-speed="1">1×</button>
+          <button class="speed-opt" data-speed="1.5">1.5×</button>
+          <button class="speed-opt" data-speed="2">2×</button>
+        </div>
+      </div>
+      <p class="teaser-cap">
+        Same prompt, 30-second generation — the baseline drifts and duplicates the subject, while
+        <strong>LongLive-RAG</strong> keeps the panda and scene consistent across the full horizon.
+      </p>
+    </div>
+
+    <a class="scroll-hint" href="#abstract" aria-label="Scroll down">
+      <span></span>
+    </a>
+  </header>
+
+  <main>
+    <!-- TL;DR / key idea -->
+    <section class="section" id="tldr">
+      <div class="kicker reveal">The one-liner</div>
+      <p class="lead reveal">
+        We reformulate open-ended long video generation as a
+        <span class="hl">retrieval-augmented generation (RAG)</span> problem: treat previously generated latents
+        as a <span class="hl">dynamic, searchable memory</span>, and let each new block retrieve the history it actually needs —
+        instead of being trapped inside a drifting sliding window.
+      </p>
+
+      <div class="stats reveal">
+        <div class="stat">
+          <div class="stat-num" data-count="3">0</div>
+          <div class="stat-label">AR backbones improved<br><span>Causal-Forcing · Self-Forcing · LongLive</span></div>
+        </div>
+        <div class="stat">
+          <div class="stat-num"><span data-count="120">0</span>s</div>
+          <div class="stat-label">Generation horizon<br><span>evaluated up to 120s</span></div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">#<span data-count="1">0</span></div>
+          <div class="stat-label">Best average VBench-Long rank<br><span>across all settings</span></div>
+        </div>
+        <div class="stat">
+          <div class="stat-num">0<span class="stat-sub">×</span></div>
+          <div class="stat-label">Changes to the base generator<br><span>fully training-free backbone</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- abstract -->
+    <section class="section" id="abstract">
+      <h2 class="section-title reveal"><span class="num">01</span> Abstract</h2>
+      <div class="abstract-card reveal">
+        <p>
+          Autoregressive (AR) video diffusion enables variable-length synthesis, but long-horizon generation
+          often suffers from <strong>accumulated errors and identity drift</strong>. For efficiency, existing methods commonly
+          adopt sliding-window attention during generation. This creates an <em>irreversible generation trajectory</em>:
+          once the active window accumulates appearance errors, subsequent generations can only condition on this
+          degraded trajectory and drift further away.
+        </p>
+        <p>
+          We address this limitation by formulating long video generation as a <strong>retrieval-augmented generation (RAG)</strong>
+          problem. Rather than relying solely on the recent window, we treat previously generated latents as a
+          dynamic, searchable history. We propose <strong>LongLive-RAG</strong>, a general retrieval framework for AR video generation.
+          At each new block, LongLive-RAG uses a query embedding to retrieve relevant historical latents. This
+          lightweight retrieval step adds only a small overhead relative to generation and lets the generator condition
+          on non-local context instead of only the recent window. To make retrieval more discriminative, we introduce
+          the <strong>Window Temporal Delta Loss</strong> that suppresses redundant local similarity and encourages embeddings to
+          capture meaningful temporal changes.
+        </p>
+        <p>
+          Experiments across multiple AR backbones and generation lengths show improved long-video quality and the
+          <strong>best average VBench-Long rank</strong>. To our knowledge, among open-ended AR long video generation methods,
+          LongLive-RAG is the first to formulate self-generated latent history as content-addressable retrieval memory.
+        </p>
+      </div>
+    </section>
+
+    <!-- method -->
+    <section class="section" id="method">
+      <h2 class="section-title reveal"><span class="num">02</span> How it works</h2>
+
+      <div class="steps">
+        <div class="step-card reveal">
+          <div class="step-index">1</div>
+          <h3>Self-generated latents become memory</h3>
+          <p>
+            As the AR transformer denoises each block, its completed latents are stored in a growing
+            <strong>history pool</strong> — a searchable archive of everything the model has produced so far,
+            far beyond the recent sliding window.
+          </p>
+        </div>
+        <div class="step-card reveal">
+          <div class="step-index">2</div>
+          <h3>Adaptive selection via latent similarity</h3>
+          <p>
+            A lightweight <strong>latent encoder</strong> maps the latest latent to a compact 1024-dim query embedding,
+            then retrieves the <strong>top-K</strong> most relevant historical latents by cosine similarity —
+            adding only minor overhead relative to attention.
+          </p>
+        </div>
+        <div class="step-card reveal">
+          <div class="step-index">3</div>
+          <h3>Implicit error correction</h3>
+          <p>
+            Retrieved context is concatenated as <span class="mono">[sink ‖ retrieved ‖ local]</span> attention context.
+            When the recent window drifts off the video manifold, retrieval <strong>pulls the trajectory back</strong> —
+            correcting error at every step, with the base generator untouched.
+          </p>
+        </div>
+      </div>
+
+      <figure class="method-fig reveal">
+        <img src="assets/fig_framework.png" alt="Overview of LongLive-RAG: AR pipeline, adaptive selection, and error trajectory" loading="lazy" />
+        <figcaption>
+          <strong>Overview of LongLive-RAG.</strong> (1) The AR video diffusion transformer produces a generated latent and assembles
+          context tokens. (2) A latent encoder maps the latent to a compact query embedding and searches the retrieval pool.
+          (3) Retrieved latents provide context; when drift enters the trajectory, retrieval provides implicit correction at each step.
+        </figcaption>
+      </figure>
+
+      <div class="delta-callout reveal">
+        <div class="delta-icon">Δ</div>
+        <div>
+          <h3>Window Temporal Delta Loss</h3>
+          <p>
+            Adjacent video latents are nearly identical, so a reconstruction-only encoder collapses neighbors to the
+            same embedding and top-K retrieval returns near-duplicates. Our delta loss <strong>suppresses redundant local
+            similarity</strong> while a second-order smoothness term keeps the embedding trajectory stable — yielding a search
+            geometry tuned for non-local context selection, not generic compression.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- comparison -->
+    <section class="section" id="comparison">
+      <h2 class="section-title reveal"><span class="num">03</span> Baseline vs. LongLive-RAG</h2>
+      <p class="section-sub reveal">
+        30-second generations from the same prompt. Baselines drift — color shifts, duplicated subjects, vanishing
+        details. With retrieval, subjects and scenes stay consistent across time. Videos play in sync.
+      </p>
+
+      <div class="video-controls compare-controls reveal" data-scope="compareVideos">
+        <button class="vbtn vc-play" aria-label="Play or pause">❚❚ Pause</button>
+        <button class="vbtn vc-restart">↻ Restart</button>
+        <div class="speed-select" role="group" aria-label="Playback speed">
+          <span class="speed-label">Speed</span>
+          <button class="speed-opt" data-speed="0.75">0.75×</button>
+          <button class="speed-opt active" data-speed="1">1×</button>
+          <button class="speed-opt" data-speed="1.5">1.5×</button>
+          <button class="speed-opt" data-speed="2">2×</button>
+        </div>
+      </div>
+
+      <div class="compare-grid" id="compareVideos">
+        <div class="compare-pair reveal">
+          <div class="vcard">
+            <span class="tag tag-base">Baseline</span>
+            <video class="cmp-video" data-group="1" src="assets/demo/native_1.mp4" muted loop playsinline preload="metadata"></video>
+          </div>
+          <div class="vcard ours">
+            <span class="tag tag-ours">LongLive-RAG</span>
+            <video class="cmp-video" data-group="1" src="assets/demo/native_ours_1.mp4" muted loop playsinline preload="metadata"></video>
+          </div>
+        </div>
+        <div class="compare-pair reveal">
+          <div class="vcard">
+            <span class="tag tag-base">Baseline</span>
+            <video class="cmp-video" data-group="2" src="assets/demo/native_2.mp4" muted loop playsinline preload="metadata"></video>
+          </div>
+          <div class="vcard ours">
+            <span class="tag tag-ours">LongLive-RAG</span>
+            <video class="cmp-video" data-group="2" src="assets/demo/native_ours_2.mp4" muted loop playsinline preload="metadata"></video>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- results -->
+    <section class="section" id="results">
+      <h2 class="section-title reveal"><span class="num">04</span> Results</h2>
+      <p class="section-sub reveal">
+        VBench-Long evaluation. Each block fixes a base model and compares it with ∞-RoPE (positional extrapolation),
+        Deep Forcing (compressed-history tokens), and LongLive-RAG. <strong>Bold</strong> marks the best value;
+        Avg. Rank is averaged over six metrics (lower is better).
+      </p>
+
+      <div class="len-tabs reveal" role="tablist">
+        <button class="len-tab active" data-len="30">30s</button>
+        <button class="len-tab" data-len="60">60s</button>
+        <button class="len-tab" data-len="120">120s</button>
+      </div>
+
+      <div class="table-wrap reveal">
+        <table class="results">
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Subject<br>Consist. ↑</th>
+              <th>Background<br>Consist. ↑</th>
+              <th>Motion<br>Smooth. ↑</th>
+              <th>Dynamic<br>Degree ↑</th>
+              <th>Aesthetic<br>Quality ↑</th>
+              <th>Imaging<br>Quality ↑</th>
+              <th>Avg.<br>Rank ↓</th>
+            </tr>
+          </thead>
+
+          <!-- 30s -->
+          <tbody class="len-body" data-len="30">
+            <tr class="group-head"><td colspan="8">Self-Forcing backbone</td></tr>
+            <tr><td>Self-Forcing</td><td>96.21</td><td>95.39</td><td>98.39</td><td><b>52.03</b></td><td>56.69</td><td>63.31</td><td>3.17</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>97.32</td><td>96.38</td><td>98.59</td><td>46.82</td><td>56.78</td><td>63.93</td><td>2.00</td></tr>
+            <tr><td>+ Deep Forcing</td><td>97.04</td><td>96.02</td><td>98.57</td><td>38.85</td><td>56.44</td><td>61.91</td><td>3.50</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>97.57</b></td><td><b>96.56</b></td><td><b>98.76</b></td><td>42.24</td><td><b>57.17</b></td><td><b>65.43</b></td><td><b>1.33</b></td></tr>
+
+            <tr class="group-head"><td colspan="8">LongLive backbone</td></tr>
+            <tr><td>LongLive</td><td>97.35</td><td>96.15</td><td>98.70</td><td>44.74</td><td><b>59.38</b></td><td>68.15</td><td>2.67</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>97.27</td><td>96.19</td><td>98.68</td><td><b>48.18</b></td><td>58.69</td><td>67.99</td><td>3.17</td></tr>
+            <tr><td>+ Deep Forcing</td><td>97.52</td><td><b>96.43</b></td><td><b>98.82</b></td><td>41.46</td><td>59.00</td><td>67.61</td><td>2.50</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>97.53</b></td><td>96.39</td><td>98.77</td><td>44.84</td><td>59.24</td><td><b>68.42</b></td><td><b>1.67</b></td></tr>
+
+            <tr class="group-head"><td colspan="8">Causal-Forcing backbone</td></tr>
+            <tr><td>Causal-Forcing</td><td>94.60</td><td>94.68</td><td>96.56</td><td>73.96</td><td>54.58</td><td>65.53</td><td>3.00</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>93.93</td><td>94.11</td><td>96.21</td><td><b>90.83</b></td><td>55.42</td><td>68.26</td><td>2.33</td></tr>
+            <tr><td>+ Deep Forcing</td><td>93.52</td><td>93.86</td><td>95.84</td><td>84.79</td><td>55.03</td><td>66.07</td><td>3.33</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>95.43</b></td><td><b>94.79</b></td><td><b>97.16</b></td><td>82.29</td><td><b>57.31</b></td><td><b>70.07</b></td><td><b>1.33</b></td></tr>
+          </tbody>
+
+          <!-- 60s -->
+          <tbody class="len-body" data-len="60" hidden>
+            <tr class="group-head"><td colspan="8">Self-Forcing backbone</td></tr>
+            <tr><td>Self-Forcing</td><td>95.84</td><td>95.27</td><td>98.20</td><td><b>51.72</b></td><td>56.05</td><td>62.22</td><td>3.33</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>97.24</td><td>96.24</td><td>98.58</td><td>46.64</td><td>56.09</td><td>63.28</td><td>2.17</td></tr>
+            <tr><td>+ Deep Forcing</td><td>96.08</td><td>95.38</td><td>98.24</td><td>41.44</td><td>56.68</td><td>60.81</td><td>3.17</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>97.60</b></td><td><b>96.51</b></td><td><b>98.70</b></td><td>44.69</td><td><b>57.19</b></td><td><b>64.97</b></td><td><b>1.33</b></td></tr>
+
+            <tr class="group-head"><td colspan="8">LongLive backbone</td></tr>
+            <tr><td>LongLive</td><td>97.13</td><td>95.89</td><td>98.61</td><td>44.56</td><td>58.17</td><td>67.56</td><td>2.83</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>97.00</td><td>95.85</td><td>98.53</td><td><b>53.36</b></td><td>57.48</td><td>66.94</td><td>3.33</td></tr>
+            <tr><td>+ Deep Forcing</td><td>97.17</td><td>96.04</td><td><b>98.73</b></td><td>45.13</td><td>57.48</td><td>67.27</td><td>2.50</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>97.32</b></td><td><b>96.08</b></td><td>98.62</td><td>49.90</td><td><b>58.30</b></td><td><b>67.79</b></td><td><b>1.33</b></td></tr>
+
+            <tr class="group-head"><td colspan="8">Causal-Forcing backbone</td></tr>
+            <tr><td>Causal-Forcing</td><td>93.52</td><td>94.12</td><td>95.74</td><td>72.32</td><td>51.24</td><td>62.30</td><td>3.83</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>93.81</td><td>93.78</td><td>96.09</td><td><b>92.47</b></td><td>54.42</td><td>67.50</td><td>2.50</td></tr>
+            <tr><td>+ Deep Forcing</td><td>94.27</td><td>94.18</td><td><b>96.62</b></td><td>78.59</td><td>52.12</td><td>64.25</td><td>2.33</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>94.29</b></td><td><b>94.24</b></td><td>96.48</td><td>88.20</td><td><b>54.95</b></td><td><b>68.16</b></td><td><b>1.33</b></td></tr>
+          </tbody>
+
+          <!-- 120s -->
+          <tbody class="len-body" data-len="120" hidden>
+            <tr class="group-head"><td colspan="8">Self-Forcing backbone</td></tr>
+            <tr><td>Self-Forcing</td><td>96.12</td><td>95.32</td><td>98.27</td><td>43.39</td><td>55.64</td><td>61.57</td><td>3.33</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>97.15</td><td>96.09</td><td>98.55</td><td><b>46.29</b></td><td>55.11</td><td>61.81</td><td>2.33</td></tr>
+            <tr><td>+ Deep Forcing</td><td>96.92</td><td><b>96.83</b></td><td><b>98.97</b></td><td>15.23</td><td>52.84</td><td>57.93</td><td>2.83</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>97.64</b></td><td>96.40</td><td>98.75</td><td>44.10</td><td><b>56.30</b></td><td><b>64.16</b></td><td><b>1.50</b></td></tr>
+
+            <tr class="group-head"><td colspan="8">LongLive backbone</td></tr>
+            <tr><td>LongLive</td><td>96.93</td><td>95.64</td><td>98.58</td><td>47.12</td><td><b>57.90</b></td><td><b>66.95</b></td><td>2.50</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>96.81</td><td>95.65</td><td>98.48</td><td><b>53.59</b></td><td>56.73</td><td>66.19</td><td>3.17</td></tr>
+            <tr><td>+ Deep Forcing</td><td>97.17</td><td>95.72</td><td>98.57</td><td>46.03</td><td>56.98</td><td>66.03</td><td>3.00</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>97.22</b></td><td><b>95.88</b></td><td><b>98.62</b></td><td>50.25</td><td>57.57</td><td><b>66.95</b></td><td><b>1.33</b></td></tr>
+
+            <tr class="group-head"><td colspan="8">Causal-Forcing backbone</td></tr>
+            <tr><td>Causal-Forcing</td><td>92.98</td><td><b>94.66</b></td><td>95.41</td><td>63.79</td><td>47.31</td><td>58.23</td><td>3.33</td></tr>
+            <tr><td>+ ∞-RoPE</td><td>93.45</td><td>93.56</td><td>95.95</td><td><b>93.44</b></td><td>53.47</td><td>66.81</td><td>2.17</td></tr>
+            <tr><td>+ Deep Forcing</td><td>93.19</td><td>94.04</td><td>95.60</td><td>76.45</td><td>46.86</td><td>61.58</td><td>3.17</td></tr>
+            <tr class="row-ours"><td>+ LongLive-RAG <span class="ours-pill">Ours</span></td><td><b>94.38</b></td><td>94.08</td><td><b>96.56</b></td><td>90.21</td><td><b>54.82</b></td><td><b>68.23</b></td><td><b>1.33</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="table-foot reveal">
+        Across three AR backbones and 30s / 60s / 120s horizons, LongLive-RAG achieves the best average VBench-Long
+        rank and consistently improves subject consistency, background consistency, motion smoothness, and imaging quality.
+      </p>
+    </section>
+
+    <!-- gallery -->
+    <section class="section" id="gallery">
+      <h2 class="section-title reveal"><span class="num">05</span> More long-video samples</h2>
+      <p class="section-sub reveal">Generated with LongLive-RAG — subjects and scenes remain stable across the full horizon.</p>
+
+      <div class="video-controls gallery-controls reveal" data-scope="galleryGrid">
+        <button class="vbtn vc-play" aria-label="Play or pause">❚❚ Pause</button>
+        <button class="vbtn vc-restart">↻ Restart</button>
+        <div class="speed-select" role="group" aria-label="Playback speed">
+          <span class="speed-label">Speed</span>
+          <button class="speed-opt" data-speed="0.75">0.75×</button>
+          <button class="speed-opt active" data-speed="1">1×</button>
+          <button class="speed-opt" data-speed="1.5">1.5×</button>
+          <button class="speed-opt" data-speed="2">2×</button>
+        </div>
+      </div>
+
+      <!-- Gallery items: add entries like
+           <div class="g-item"><video src="assets/demo/xxx.mp4" muted loop playsinline preload="metadata"></video><p>caption</p></div>
+           (no autoplay — videos start paused; the Play button controls them). -->
+      <div class="gallery-grid" id="galleryGrid">
+        <div class="gallery-placeholder reveal">
+          <span class="ph-icon" aria-hidden="true">▶</span>
+          <p>More examples coming soon.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- bibtex -->
+    <section class="section" id="bibtex">
+      <h2 class="section-title reveal"><span class="num">06</span> BibTeX</h2>
+      <div class="bib-wrap reveal">
+        <button class="copy-btn" id="copyBib">Copy</button>
+        <pre id="bibContent">@article{hu2026longliverag,
+  title   = {LongLive-RAG: A General Retrieval-Augmented Framework for Long Video Generation},
+  author  = {Hu, Qixin and Yang, Shuai and Huang, Wei and Chen, Yukang and Han, Song},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <a class="nav-brand footer-brand" href="#top" aria-label="LongLive-RAG">
+      <svg class="brand-mark" viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+        <circle cx="17" cy="17" r="11" fill="none" stroke="url(#bm)" stroke-width="3"/>
+        <path d="M14 12.5 L23 17 L14 21.5 Z" fill="url(#bm)"/>
+        <line x1="25" y1="25" x2="34" y2="34" stroke="url(#bm)" stroke-width="3.4" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-text">LongLive<span class="brand-rag">-RAG</span></span>
+    </a>
+    <p>LongLive-RAG &middot; NVIDIA &middot; USC &middot; MIT</p>
+    <p class="footer-note">
+      Website template inspired by modern academic project pages. Built for the LongLive-RAG project page.
+    </p>
+  </footer>
+
+  <script src="static/main.js"></script>
+</body>
+</html>
