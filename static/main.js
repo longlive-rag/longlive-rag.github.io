@@ -117,8 +117,9 @@
     const vio = new IntersectionObserver((entries) => {
       entries.forEach((e) => {
         const g = videoToGroup.get(e.target);
-        if (e.isIntersecting && (!g || !g.paused)) e.target.play().catch(() => {});
-        else e.target.pause();
+        // play only while in view and not yet finished — a finished video holds its last frame
+        if (e.isIntersecting && (!g || !g.paused) && !e.target.ended) e.target.play().catch(() => {});
+        else if (!e.isIntersecting) e.target.pause();
       });
     }, { threshold: 0.2 });
     allGroupVideos.forEach((v) => vio.observe(v));
